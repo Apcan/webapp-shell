@@ -101,7 +101,7 @@ struct WebViewHost: UIViewRepresentable {
             webView.evaluateJavaScript(script) { result, _ in
                 guard let code = result as? String, !code.isEmpty else { return }
                 UIPasteboard.general.string = code
-                if let deviceURL = URL(string: "https://\(host)/device") {
+                if let deviceURL = URL(string: "https://\(host)/device?code=\(code)") {
                     UIApplication.shared.open(deviceURL)
                 }
             }
