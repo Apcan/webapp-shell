@@ -31,7 +31,7 @@ final class WebViewPool {
               window.fetch = function(input, init){
                 try {
                   var url = (typeof input === 'string') ? input : input.url;
-                  if (url && /\/api\/oauth\/url\/pocketid(\?|$)/.test(url)) {
+                  if (url && (url.endsWith('/api/oauth/url/pocketid') || url.indexOf('/api/oauth/url/pocketid?') !== -1)) {
                     var rewritten = url.replace('/api/oauth/url/pocketid', '/api/oauth/url/pocketidshell');
                     input = (typeof input === 'string') ? rewritten : new Request(rewritten, input);
                   }
