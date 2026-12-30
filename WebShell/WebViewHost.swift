@@ -39,6 +39,7 @@ struct WebViewHost: UIViewRepresentable {
         private weak var currentWebView: WKWebView?
         private var currentAppId: String?
         private let refreshControl = UIRefreshControl()
+        private var handledDeviceLoginURLs: Set<String> = []
 
         init(store: ShellStore) {
             self.store = store
@@ -77,6 +78,32 @@ struct WebViewHost: UIViewRepresentable {
                 store.progress = 0
                 store.loadError = nil
                 store.injectDebugConsoleIfEnabled(into: webView)
+            }
+            handleDeviceLoginPage(webView)
+        }
+
+        /// Pocket ID「其他设备登录」页：提取页面上的设备码复制到剪贴板，
+        /// 自动用 Safari 打开 /device 批准页（通行证在 Safari 可用），
+        /// 批准后本页轮询会自动完成登录，会话落在壳里。
+        private func handleDeviceLoginPage(_ webView: WKWebView) {
+            guard let url = webView.url,
+                  url.path.contains("/login/alternative/device"),
+                  !handledDeviceLoginURLs.contains(url.absoluteString),
+                  let host = url.host else { return }
+            handledDeviceLoginURLs.insert(url.absoluteString)
+            let script = """
+            (function() {
+              var text = document.body ? document.body.innerText : '';
+              var m = text.match(/[A-Z0-9]{4}\s*-\s*[A-Z0-9]{4}/);
+              return m ? m[0].replace(/\s/g, '') : '';
+            })()
+            """
+            webView.evaluateJavaScript(script) { result, _ in
+                guard let code = result as? String, !code.isEmpty else { return }
+                UIPasteboard.general.string = code
+                if let deviceURL = URL(string: "https://\(host)/device") {
+                    UIApplication.shared.open(deviceURL)
+                }
             }
         }
 
