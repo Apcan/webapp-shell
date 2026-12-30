@@ -94,8 +94,8 @@ struct WebViewHost: UIViewRepresentable {
             let script = """
             (function() {
               var text = document.body ? document.body.innerText : '';
-              var m = text.match(/[A-Z0-9]{4}\s*-\s*[A-Z0-9]{4}/);
-              return m ? m[0].replace(/\s/g, '') : '';
+              var m = text.match(/[A-Z0-9]{4}\\s*-\\s*[A-Z0-9]{4}/);
+              return m ? m[0].replace(/\\s/g, '') : '';
             })()
             """
             webView.evaluateJavaScript(script) { result, _ in
