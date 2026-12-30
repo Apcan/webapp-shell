@@ -27,16 +27,29 @@ final class WebViewPool {
         controller.addUserScript(WKUserScript(
             source: """
             (function(){
+              console.log('[WebShell] oauth rewrite installed on ' + location.href);
               var origFetch = window.fetch;
               window.fetch = function(input, init){
                 try {
                   var url = (typeof input === 'string') ? input : input.url;
                   if (url && (url.endsWith('/api/oauth/url/pocketid') || url.indexOf('/api/oauth/url/pocketid?') !== -1)) {
                     var rewritten = url.replace('/api/oauth/url/pocketid', '/api/oauth/url/pocketidshell');
+                    console.log('[WebShell] fetch rewrite: ' + url + ' -> ' + rewritten);
                     input = (typeof input === 'string') ? rewritten : new Request(rewritten, input);
                   }
                 } catch(e) {}
                 return origFetch.call(this, input, init);
+              };
+              var origOpen = XMLHttpRequest.prototype.open;
+              XMLHttpRequest.prototype.open = function(method, url){
+                try {
+                  if (typeof url === 'string' && (url.endsWith('/api/oauth/url/pocketid') || url.indexOf('/api/oauth/url/pocketid?') !== -1)) {
+                    var rewritten = url.replace('/api/oauth/url/pocketid', '/api/oauth/url/pocketidshell');
+                    console.log('[WebShell] xhr rewrite: ' + url + ' -> ' + rewritten);
+                    arguments[1] = rewritten;
+                  }
+                } catch(e) {}
+                return origOpen.apply(this, arguments);
               };
             })();
             """,
