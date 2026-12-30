@@ -2,9 +2,11 @@ import AuthenticationServices
 import UIKit
 import WebKit
 
-/// Pocket ID 通行证登录实验：拦截授权请求，改写回调为 webshell://callback，
+/// Pocket ID 通行证登录桥接：拦截授权请求，改写回调为 webshell://callback，
 /// 用 ASWebAuthenticationSession（系统 sheet，通行证可用）完成登录，
-/// 拿到授权码后拼回原回调地址在 WKWebView 里加载。
+/// 拿到授权码后拼到 TinyAuth 的 pocketidshell provider 回调地址在 WKWebView 里加载。
+/// 前提：TinyAuth 已登记 pocketidshell provider（回调 webshell://callback），
+/// Pocket ID 客户端白名单已加 webshell://callback。
 final class AuthSessionHandler: NSObject, ASWebAuthenticationPresentationContextProviding {
     static let shared = AuthSessionHandler()
     private var session: ASWebAuthenticationSession?
@@ -32,6 +34,12 @@ final class AuthSessionHandler: NSObject, ASWebAuthenticationPresentationContext
                   let cb = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false),
                   var target = URLComponents(url: originalRedirect, resolvingAgainstBaseURL: false) else {
                 return
+            }
+            // 原回调 .../api/oauth/callback/pocketid -> .../api/oauth/callback/pocketidshell
+            if target.path.contains("/api/oauth/callback/") {
+                target.path = target.path
+                    .split(separator: "/").dropLast().joined(separator: "/")
+                target.path = "/" + target.path + "/pocketidshell"
             }
             var query = target.queryItems ?? []
             query.append(contentsOf: cb.queryItems ?? [])
