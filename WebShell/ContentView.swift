@@ -7,7 +7,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Color(.systemBackground).ignoresSafeArea()
+            (store.topBarColorHex.flatMap { Color(hex: $0) } ?? Color(.systemBackground)).ignoresSafeArea()
             if let app = store.currentApp {
                 WebViewHost(app: app)
                     .ignoresSafeArea(.container, edges: .bottom)
@@ -174,5 +174,17 @@ struct RouteBadge: View {
             return "\(state.route.label) \(ms)ms"
         }
         return state.route == .none ? "未检测" : "\(state.route.label) 不通"
+    }
+}
+
+
+extension Color {
+    init?(hex: String) {
+        var h = hex.trimmingCharacters(in: .whitespaces)
+        if h.hasPrefix("#") { h.removeFirst() }
+        guard h.count == 6, let v = UInt64(h, radix: 16) else { return nil }
+        self.init(red: Double((v >> 16) & 0xff) / 255,
+                  green: Double((v >> 8) & 0xff) / 255,
+                  blue: Double(v & 0xff) / 255)
     }
 }

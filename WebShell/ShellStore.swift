@@ -14,6 +14,7 @@ final class ShellStore: ObservableObject {
     @Published var lockedAppId: String?          // 等待 Face ID 解锁的应用
     @Published var progress: Double = 0
     @Published var loadError: String?
+    @Published var topBarColorHex: String?
     @Published var configMessage: String?        // 配置刷新结果提示
     @Published var isRefreshingConfig = false
 

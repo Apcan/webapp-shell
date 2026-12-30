@@ -84,6 +84,11 @@ struct WebViewHost: UIViewRepresentable {
             Task { @MainActor [store] in
                 store.progress = 0
                 store.loadError = nil
+                webView.evaluateJavaScript("var m=document.querySelector('meta[name=theme-color]'); m ? m.content : ''") { result, _ in
+                    Task { @MainActor [store] in
+                        store.topBarColorHex = (result as? String).flatMap { $0.isEmpty ? nil : $0 }
+                    }
+                }
                 store.injectDebugConsoleIfEnabled(into: webView)
             }
             handleDeviceLoginPage(webView)
