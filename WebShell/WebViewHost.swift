@@ -89,7 +89,7 @@ struct WebViewHost: UIViewRepresentable {
         }
 
         /// Pocket ID「其他设备登录」页：提取页面上的设备码复制到剪贴板，
-        /// 自动用 Safari 打开 /device?code= 批准页（通行证在 Safari 可用），
+        /// 自动用 Safari 打开 /device?user_code= 批准页（通行证在 Safari 可用），
         /// 批准后本页轮询会自动完成登录，会话落在壳里。
         /// SPA 渲染慢，轮询提取最多 30 秒。
         private func handleDeviceLoginPage(_ webView: WKWebView, attempt: Int = 0) {
@@ -109,7 +109,7 @@ struct WebViewHost: UIViewRepresentable {
                 if let code = result as? String, !code.isEmpty {
                     self.handledDeviceLoginURLs.insert(url.absoluteString)
                     UIPasteboard.general.string = code
-                    if let deviceURL = URL(string: "https://\(host)/device?code=\(code)") {
+                    if let deviceURL = URL(string: "https://\(host)/device?user_code=\(code)") {
                         AuthSessionHandler.shared.openDeviceApproval(url: deviceURL)
                     }
                 } else if attempt < 30, let webView {
