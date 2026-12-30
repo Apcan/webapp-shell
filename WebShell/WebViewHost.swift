@@ -36,6 +36,7 @@ struct WebViewHost: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate {
         private let store: ShellStore
         private var progressObservation: NSKeyValueObservation?
+        private var urlObservation: NSKeyValueObservation?
         private weak var currentWebView: WKWebView?
         private var currentAppId: String?
         private let refreshControl = UIRefreshControl()
@@ -56,6 +57,11 @@ struct WebViewHost: UIViewRepresentable {
             currentAppId = appId
             webView.navigationDelegate = self
             webView.scrollView.refreshControl = refreshControl
+            urlObservation?.invalidate()
+            urlObservation = webView.observe(\.url, options: [.new]) { [weak self] webView, _ in
+                // SPA 前端路由跳转不触发 didFinish，靠 URL 变化捕获设备登录页
+                self?.handleDeviceLoginPage(webView)
+            }
             progressObservation?.invalidate()
             progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] webView, _ in
                 Task { @MainActor [weak self] in
