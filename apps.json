@@ -15,6 +15,14 @@
       "tintColor": "2563EB",
       "versions": [
         {
+          "version": "0.1.12",
+          "date": "2026-12-30T04:46:33Z",
+          "localizedDescription": "WebShell 0.1.12",
+          "downloadURL": "https://github.com/Apcan/webapp-shell/releases/download/v0.1.12/WebShell-v0.1.12.ipa",
+          "size": 324136,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "0.1.11",
           "date": "2026-12-30T03:36:20Z",
           "localizedDescription": "WebShell 0.1.11",
