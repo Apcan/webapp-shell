@@ -41,6 +41,7 @@ struct WebViewHost: UIViewRepresentable {
         private var currentAppId: String?
         private let refreshControl = UIRefreshControl()
         private var handledDeviceLoginURLs: Set<String> = []
+        private var pollingDeviceLoginURLs: Set<String> = []
 
         init(store: ShellStore) {
             self.store = store
@@ -89,14 +90,16 @@ struct WebViewHost: UIViewRepresentable {
         }
 
         /// Pocket ID「其他设备登录」页：提取页面上的设备码复制到剪贴板，
-        /// 自动用 Safari 打开 /device?user_code= 批准页（通行证在 Safari 可用），
+        /// 用系统 sheet 打开 /device?user_code= 批准页（通行证可用、共享 Safari 会话），
         /// 批准后本页轮询会自动完成登录，会话落在壳里。
         /// SPA 渲染慢，轮询提取最多 30 秒。
         private func handleDeviceLoginPage(_ webView: WKWebView, attempt: Int = 0) {
             guard let url = webView.url,
                   url.path.contains("/login/alternative/device"),
                   !handledDeviceLoginURLs.contains(url.absoluteString),
+                  attempt > 0 || !pollingDeviceLoginURLs.contains(url.absoluteString),
                   let host = url.host else { return }
+            pollingDeviceLoginURLs.insert(url.absoluteString)
             let script = """
             (function() {
               var text = (document.body ? document.body.innerText : '').replace(/\\s+/g, '');
@@ -112,7 +115,9 @@ struct WebViewHost: UIViewRepresentable {
                     if let deviceURL = URL(string: "https://\(host)/device?user_code=\(code)") {
                         AuthSessionHandler.shared.openDeviceApproval(url: deviceURL)
                     }
-                } else if attempt < 30, let webView {
+                } else if attempt >= 30 {
+                    self.pollingDeviceLoginURLs.remove(url.absoluteString)
+                } else if let webView {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                         self.handleDeviceLoginPage(webView, attempt: attempt + 1)
                     }
