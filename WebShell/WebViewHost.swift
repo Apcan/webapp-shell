@@ -83,26 +83,33 @@ struct WebViewHost: UIViewRepresentable {
         }
 
         /// Pocket ID「其他设备登录」页：提取页面上的设备码复制到剪贴板，
-        /// 自动用 Safari 打开 /device 批准页（通行证在 Safari 可用），
+        /// 自动用 Safari 打开 /device?code= 批准页（通行证在 Safari 可用），
         /// 批准后本页轮询会自动完成登录，会话落在壳里。
-        private func handleDeviceLoginPage(_ webView: WKWebView) {
+        /// SPA 渲染慢，轮询提取最多 30 秒。
+        private func handleDeviceLoginPage(_ webView: WKWebView, attempt: Int = 0) {
             guard let url = webView.url,
                   url.path.contains("/login/alternative/device"),
                   !handledDeviceLoginURLs.contains(url.absoluteString),
                   let host = url.host else { return }
-            handledDeviceLoginURLs.insert(url.absoluteString)
             let script = """
             (function() {
-              var text = document.body ? document.body.innerText : '';
-              var m = text.match(/[A-Z0-9]{4}\\s*-\\s*[A-Z0-9]{4}/);
-              return m ? m[0].replace(/\\s/g, '') : '';
+              var text = (document.body ? document.body.innerText : '').replace(/\\s+/g, '');
+              var m = text.match(/[A-Z0-9]{4}-[A-Z0-9]{4}/);
+              return m ? m[0] : '';
             })()
             """
-            webView.evaluateJavaScript(script) { result, _ in
-                guard let code = result as? String, !code.isEmpty else { return }
-                UIPasteboard.general.string = code
-                if let deviceURL = URL(string: "https://\(host)/device?code=\(code)") {
-                    UIApplication.shared.open(deviceURL)
+            webView.evaluateJavaScript(script) { [weak self, weak webView] result, _ in
+                guard let self else { return }
+                if let code = result as? String, !code.isEmpty {
+                    self.handledDeviceLoginURLs.insert(url.absoluteString)
+                    UIPasteboard.general.string = code
+                    if let deviceURL = URL(string: "https://\(host)/device?code=\(code)") {
+                        UIApplication.shared.open(deviceURL)
+                    }
+                } else if attempt < 30, let webView {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        self.handleDeviceLoginPage(webView, attempt: attempt + 1)
+                    }
                 }
             }
         }
