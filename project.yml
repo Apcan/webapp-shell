@@ -1,0 +1,62 @@
+name: WebShell
+options:
+  bundleIdPrefix: cn.apcan
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.1"
+    CURRENT_PROJECT_VERSION: "2"
+targets:
+  WebShell:
+    type: application
+    platform: iOS
+    sources:
+      - path: WebShell
+        excludes:
+          - "Info.plist"
+    info:
+      path: WebShell/Info.plist
+      properties:
+        CFBundleDisplayName: WebShell
+        CFBundleName: WebShell
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIRequiresFullScreen: false
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: "用于检测内网地址是否可达，优先通过内网打开你的网页 App。"
+        NSCameraUsageDescription: "用于网页 App 调用扫码功能。"
+        NSLocationWhenInUseUsageDescription: "用于网页 App 获取当前位置。"
+        NSFaceIDUsageDescription: "用于解锁受保护的网页 App。"
+        CFBundleURLTypes:
+          - CFBundleURLName: cn.apcan.webappshell
+            CFBundleURLSchemes:
+              - webshell
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cn.apcan.webappshell
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: NO
+schemes:
+  WebShell:
+    build:
+      targets:
+        WebShell: all
+    run:
+      config: Debug
+    archive:
+      config: Release

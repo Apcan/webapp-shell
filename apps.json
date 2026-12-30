@@ -1,0 +1,29 @@
+{
+  "name": "WebShell",
+  "identifier": "cn.apcan.webappshell.source",
+  "subtitle": "网页 App 壳",
+  "description": "把多个网页 App 装进一个壳，内网优先、自动切外网。",
+  "iconURL": "https://raw.githubusercontent.com/Apcan/webapp-shell/main/icon.png",
+  "apps": [
+    {
+      "name": "WebShell",
+      "bundleIdentifier": "cn.apcan.webappshell",
+      "developerName": "Apcan",
+      "subtitle": "网页 App 壳",
+      "localizedDescription": "服务器配置驱动的网页 App 壳：内网优先探测、悬浮菜单切换、JS Bridge、摇一摇 vConsole。",
+      "iconURL": "https://raw.githubusercontent.com/Apcan/webapp-shell/main/icon.png",
+      "tintColor": "2563EB",
+      "versions": [
+        {
+          "version": "0.1.6",
+          "date": "2026-12-30T02:12:00Z",
+          "localizedDescription": "vConsole 调试开关持久化",
+          "downloadURL": "https://github.com/Apcan/webapp-shell/releases/download/v0.1.6/WebShell-v0.1.6.ipa",
+          "size": 0,
+          "minOSVersion": "16.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}

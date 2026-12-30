@@ -1,0 +1,102 @@
+name: Build IPA
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # tag 构建不互相取消，避免正式版本被后续提交挤掉
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    timeout-minutes: 60
+    # arm64 队列常拥塞，用 intel 镜像
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild \
+            -project WebShell.xcodeproj \
+            -scheme WebShell \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            VERSION="manual-${GITHUB_SHA::7}"
+          fi
+          mkdir -p Payload
+          APP=$(find build/Build/Products -maxdepth 2 -type d -name 'WebShell.app' | sort -r | head -1)
+          echo "Found app: $APP"
+          test -n "$APP"
+          cp -R "$APP" Payload/
+          zip -r "WebShell-${VERSION}.ipa" Payload
+          ls -lh *.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebShell-IPA
+          path: "*.ipa"
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "*.ipa"
+          generate_release_notes: true
+
+
+      - name: Update AltStore source
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          VERSION="${GITHUB_REF_NAME#v}"
+          SIZE=$(stat -f%z "WebShell-${GITHUB_REF_NAME}.ipa")
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          python3 - "$VERSION" "$SIZE" "$DATE" <<'PY'
+          import json, sys
+          version, size, date = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+          data = json.load(open('apps.json'))
+          entry = {
+              "version": version,
+              "date": date,
+              "localizedDescription": f"WebShell {version}",
+              "downloadURL": f"https://github.com/Apcan/webapp-shell/releases/download/v{version}/WebShell-v{version}.ipa",
+              "size": size,
+              "minOSVersion": "16.0",
+          }
+          versions = [v for v in data['apps'][0]['versions'] if v['version'] != version]
+          data['apps'][0]['versions'] = [entry] + versions
+          json.dump(data, open('apps.json', 'w'), ensure_ascii=False, indent=2)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add apps.json
+          git diff --cached --quiet || git commit -m "更新 AltStore 源到 ${GITHUB_REF_NAME}"
+          git push origin main

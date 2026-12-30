@@ -1,0 +1,127 @@
+import SwiftUI
+import UIKit
+import WebKit
+
+/// 把保活池里的 WKWebView 装进 SwiftUI，负责进度、失败、下拉刷新。
+struct WebViewHost: UIViewRepresentable {
+    @EnvironmentObject private var store: ShellStore
+    let app: WebApp
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(store: store)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        container.backgroundColor = .systemBackground
+        return container
+    }
+
+    func updateUIView(_ container: UIView, context: Context) {
+        let webView = store.pool.webView(for: app, limit: store.keepAliveLimit)
+        if webView.superview !== container {
+            container.subviews.forEach { $0.removeFromSuperview() }
+            webView.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(webView)
+            NSLayoutConstraint.activate([
+                webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                webView.topAnchor.constraint(equalTo: container.topAnchor),
+                webView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+            ])
+            context.coordinator.attach(to: webView, appId: app.id)
+        }
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        private let store: ShellStore
+        private var progressObservation: NSKeyValueObservation?
+        private weak var currentWebView: WKWebView?
+        private var currentAppId: String?
+        private let refreshControl = UIRefreshControl()
+
+        init(store: ShellStore) {
+            self.store = store
+            super.init()
+            refreshControl.addTarget(self, action: #selector(pullToRefresh), for: .valueChanged)
+        }
+
+        func attach(to webView: WKWebView, appId: String) {
+            if let old = currentWebView, old !== webView {
+                old.navigationDelegate = nil
+                old.scrollView.refreshControl = nil
+            }
+            currentWebView = webView
+            currentAppId = appId
+            webView.navigationDelegate = self
+            webView.scrollView.refreshControl = refreshControl
+            progressObservation?.invalidate()
+            progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] webView, _ in
+                Task { @MainActor [weak self] in
+                    self?.store.progress = webView.estimatedProgress
+                }
+            }
+        }
+
+        @objc private func pullToRefresh() {
+            currentWebView?.reload()
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            Task { @MainActor [store] in store.loadError = nil }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            refreshControl.endRefreshing()
+            Task { @MainActor [store] in
+                store.progress = 0
+                store.loadError = nil
+                store.injectDebugConsoleIfEnabled(into: webView)
+            }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            handleFailure(error)
+        }
+
+        func webView(_ webView: WKWebView,
+                     didFailProvisionalNavigation navigation: WKNavigation!,
+                     withError error: Error) {
+            handleFailure(error)
+        }
+
+        private func handleFailure(_ error: Error) {
+            refreshControl.endRefreshing()
+            let nsError = error as NSError
+            // 主动取消（切线路/重试）不算失败
+            if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+                return
+            }
+            let failing = nsError.userInfo[NSURLErrorFailingURLStringErrorKey] as? String ?? ""
+            let message = "\(error.localizedDescription)\n\(nsError.domain) \(nsError.code)\(failing.isEmpty ? "" : "\n\(failing)")"
+            Task { @MainActor [store] in
+                store.progress = 0
+                store.loadError = message
+            }
+        }
+
+        func webView(_ webView: WKWebView,
+                     decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            // 非 http(s) 链接（tel:、其它 App 的 scheme）交给系统打开
+            if let url = navigationAction.request.url,
+               let scheme = url.scheme?.lowercased(),
+               scheme != "http" && scheme != "https" && scheme != "about" {
+                UIApplication.shared.open(url)
+                decisionHandler(.cancel)
+                return
+            }
+            if let url = navigationAction.request.url,
+               AuthSessionHandler.shared.handleIfAuthRequest(url: url, webView: webView) {
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+        }
+    }
+}
