@@ -7,9 +7,10 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
+            Color(.systemBackground).ignoresSafeArea()
             if let app = store.currentApp {
                 WebViewHost(app: app)
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(.container, edges: .bottom)
             } else if let lockedId = store.lockedAppId, let app = store.app(withId: lockedId) {
                 LockView(app: app)
             } else {
