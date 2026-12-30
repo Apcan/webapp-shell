@@ -17,6 +17,16 @@ struct ContentView: View {
                 LauncherView(showingSettings: $showingSettings)
             }
 
+            if store.progress > 0 && store.progress < 0.9, let app = store.currentApp {
+                VStack(spacing: 16) {
+                    Text(app.icon.flatMap { $0.count <= 2 ? $0 : nil } ?? "🌐").font(.system(size: 56))
+                    Text(app.name).font(.headline)
+                    ProgressView()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(.systemBackground))
+            }
+
             if store.progress > 0 && store.progress < 1 {
                 VStack {
                     ProgressView(value: store.progress)
