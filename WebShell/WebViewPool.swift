@@ -22,6 +22,27 @@ final class WebViewPool {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false
         ))
+        // TinyAuth 登录页自动跳转按 pocketid 发起，壳里改走 pocketidshell provider，
+        // 使 OAuth session cookie / state / 回调 / 换 token 全程同一 provider。
+        controller.addUserScript(WKUserScript(
+            source: """
+            (function(){
+              var origFetch = window.fetch;
+              window.fetch = function(input, init){
+                try {
+                  var url = (typeof input === 'string') ? input : input.url;
+                  if (url && /\/api\/oauth\/url\/pocketid(\?|$)/.test(url)) {
+                    var rewritten = url.replace('/api/oauth/url/pocketid', '/api/oauth/url/pocketidshell');
+                    input = (typeof input === 'string') ? rewritten : new Request(rewritten, input);
+                  }
+                } catch(e) {}
+                return origFetch.call(this, input, init);
+              };
+            })();
+            """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
         let config = WKWebViewConfiguration()
         config.userContentController = controller
         config.websiteDataStore = .default()
