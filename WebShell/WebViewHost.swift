@@ -110,7 +110,7 @@ struct WebViewHost: UIViewRepresentable {
                     self.handledDeviceLoginURLs.insert(url.absoluteString)
                     UIPasteboard.general.string = code
                     if let deviceURL = URL(string: "https://\(host)/device?code=\(code)") {
-                        UIApplication.shared.open(deviceURL)
+                        AuthSessionHandler.shared.openDeviceApproval(url: deviceURL)
                     }
                 } else if attempt < 30, let webView {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {

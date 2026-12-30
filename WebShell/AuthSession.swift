@@ -49,6 +49,18 @@ final class AuthSessionHandler: NSObject, ASWebAuthenticationPresentationContext
         return true
     }
 
+    /// 设备登录批准页：用系统 sheet 打开（通行证可用、共享 Safari 会话），
+    /// 批准后用户点取消关闭 sheet，壳内等待页轮询自动完成登录。
+    func openDeviceApproval(url: URL) {
+        let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "webshell") { [weak self] _, _ in
+            self?.session = nil
+        }
+        session.presentationContextProvider = self
+        session.prefersEphemeralWebBrowserSession = false
+        self.session = session
+        session.start()
+    }
+
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
