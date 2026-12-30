@@ -35,8 +35,13 @@ final class AuthSessionHandler: NSObject, ASWebAuthenticationPresentationContext
                   var target = URLComponents(url: originalRedirect, resolvingAgainstBaseURL: false) else {
                 return
             }
-            // 原回调 .../api/oauth/callback/pocketid -> .../api/oauth/callback/pocketidshell
-            if target.path.contains("/api/oauth/callback/") {
+            // 发起已是 pocketidshell 时原回调就是 webshell://callback，
+            // 目标改拼 TinyAuth 的 pocketidshell 回调地址（host 取当前登录页域名）。
+            if target.scheme == "webshell", let loginHost = webView.url?.host {
+                target.scheme = "https"
+                target.host = loginHost
+                target.path = "/api/oauth/callback/pocketidshell"
+            } else if target.path.contains("/api/oauth/callback/") {
                 target.path = target.path
                     .split(separator: "/").dropLast().joined(separator: "/")
                 target.path = "/" + target.path + "/pocketidshell"
